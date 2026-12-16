@@ -24,7 +24,7 @@ int main(void) {
   uint16_t led = PIN('A', 5);            // Green LED (LD2)
   gpio_set_mode(led, GPIO_MODE_OUTPUT);  // Set LED to output mode
 
-  uint16_t btn = PIN('C', 13);           // Blude user button (B1)
+  uint16_t btn = PIN('C', 13);           // Blue user button (B1)
   gpio_set_mode(btn, GPIO_MODE_INPUT);
 
   uint16_t delay_config = 0;
