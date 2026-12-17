@@ -13,7 +13,7 @@ endif
 
 build: firmware.bin
 
-firmware.elf: $(SOURCES) hal.h
+firmware.elf: $(SOURCES) hal/hal.h
 	arm-none-eabi-gcc $(SOURCES) $(CFLAGS) $(LDFLAGS) -o $@
 
 firmware.bin: firmware.elf

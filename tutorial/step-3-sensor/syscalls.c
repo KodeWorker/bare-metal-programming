@@ -4,8 +4,6 @@
 #include <errno.h>
 #include <sys/stat.h>
 
-#include "hal.h"
-
 extern char _end[], _estack[];  // Defined in link.ld
 
 // Grow the heap, which starts after .bss and goes up towards the stack

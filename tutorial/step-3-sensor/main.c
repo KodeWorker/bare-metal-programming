@@ -5,11 +5,16 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#include "hal.h"
+#include "hal/hal.h"
 
 #define DEBOUNCE_MS 20U
 
 static volatile uint32_t s_ticks;  // Milliseconds since systick_init()
+
+// Called by the CPU every 1 ms, see the vector table below
+static void systick_handler(void) {
+  s_ticks++;
+}
 
 // Ring buffer: the LPUART interrupt adds bytes at head, main takes from tail
 #define RX_SIZE 64U  // Must be a power of 2
@@ -29,10 +34,6 @@ static void lpuart_handler(void) {
   LPUART->ICR = BIT(3);  // Clear overrun error, or it would interrupt forever
 }
 
-// Called by the CPU every 1 ms, see the vector table below
-static void systick_handler(void) {
-  s_ticks++;
-}
 
 int main(void) {
   lpuart_init(LPUART, 115200);
@@ -40,7 +41,7 @@ int main(void) {
 
   uint16_t i2c_scl = PIN('B', 8);
   uint16_t i2c_sda = PIN('B', 9);
-  i2c_init(I2C1, i2c_scl, i2c_sda);
+  i2c_init(I2C1, i2c_scl, i2c_sda, 4);
 
   uint32_t delay_ms = 500;
   uint32_t elapsed_ms = 0;
