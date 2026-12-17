@@ -59,8 +59,8 @@ int main(void) {
   FIT1034_set_voltage(&motor_pitch, 0.0f, 0.0f);
   FIT1034_set_voltage(&motor_roll, 0.0f, 0.0f);
 
-  uint32_t delay_ms = 500;
-  uint32_t elapsed_ms = 0;
+  //uint32_t delay_ms = 500;
+  //uint32_t elapsed_ms = 0;
 
   systick_init(CPU_FREQ / 1000U);  // Interrupt every 1 ms
   uint32_t last_tick = 0;          // Last millisecond we have handled
@@ -79,7 +79,7 @@ int main(void) {
     FIT1034_set_voltage(&motor_yaw, theta_e, SPIN_AMP);
     FIT1034_set_voltage(&motor_pitch, theta_e, SPIN_AMP);
     FIT1034_set_voltage(&motor_roll, theta_e, SPIN_AMP);
-
+    /* // comment out due to motor jerking
     if (++elapsed_ms >= delay_ms) {
       elapsed_ms = 0;
       char message[64];
@@ -91,6 +91,7 @@ int main(void) {
       snprintf(message, sizeof(message), "yaw: %.2f, pitch: %.2f, roll: %.2f\r\n", degree_yaw, degree_pitch, degree_roll);
       lpuart_write_buf(LPUART, message, strlen(message));
     }
+    */
   }
   return 0;
 }
