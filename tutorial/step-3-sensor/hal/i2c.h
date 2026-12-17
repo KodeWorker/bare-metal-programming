@@ -7,16 +7,19 @@ struct i2c {
       RXDR, TXDR;
 };
 #define I2C1 ((struct i2c *) 0x40005400)
+#define I2C2 ((struct i2c *) 0x40005800)
+#define I2C3 ((struct i2c *) 0x40007800)
 
 static inline void i2c_init_pin(uint16_t pin, uint8_t af) {
   struct gpio *gpio = GPIO(PINBANK(pin));
   gpio_set_mode(pin, GPIO_MODE_AF);  // Also enables the bank's clock
-  gpio_set_af(pin, af);               // AF4 = I2C1 on PA15 and PB9
+  gpio_set_af(pin, af);
   gpio->OTYPER |= BIT(PINNO(pin));   // Open drain, required by I2C
 }
 
 static inline void i2c_init(struct i2c *i2c, uint16_t scl, uint16_t sda, uint8_t af) {
-  RCC->APB1ENR1 |= BIT(21);   // Enable I2C1 clock
+  uint32_t en = i2c == I2C1 ? BIT(21) : i2c == I2C2 ? BIT(22) : BIT(30);
+  RCC->APB1ENR1 |= en;        // Enable this peripheral's clock
   (void) RCC->APB1ENR1;       // Wait for the clock to become active
   i2c_init_pin(scl, af);
   i2c_init_pin(sda, af);

@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 #include "hal/hal.h"
+#include "sensor.h"
 
 #define DEBOUNCE_MS 20U
 
@@ -39,9 +40,13 @@ int main(void) {
   lpuart_init(LPUART, 115200);
   nvic_enable_irq(LPUART_IRQ);
 
-  uint16_t i2c_scl = PIN('B', 8);
-  uint16_t i2c_sda = PIN('B', 9);
-  i2c_init(I2C1, i2c_scl, i2c_sda, 4);
+  struct AS5600 sensor_yaw = {I2C1, PIN('B', 8), PIN('B', 9), 4};
+  struct AS5600 sensor_pitch = {I2C2, PIN('A', 9), PIN('A', 8), 4};
+  struct AS5600 sensor_roll = {I2C3, PIN('C', 8), PIN('C', 9), 8};
+  
+  AS5600_init(&sensor_yaw);
+  AS5600_init(&sensor_pitch);
+  AS5600_init(&sensor_roll);
 
   uint32_t delay_ms = 500;
   uint32_t elapsed_ms = 0;
@@ -49,8 +54,7 @@ int main(void) {
   systick_init(CPU_FREQ / 1000U);  // Interrupt every 1 ms
   uint32_t last_tick = 0;          // Last millisecond we have handled
 
-  for (;;) {
-    
+  for (;;) {    
     if (s_ticks == last_tick) {  // The rest runs once per ms
       asm("wfi");                // Nothing to do: sleep until an interrupt
       continue;
@@ -59,17 +63,13 @@ int main(void) {
 
     if (++elapsed_ms >= delay_ms) {
       elapsed_ms = 0;
-      char message[32];
-      uint8_t raw[2];
-      if (i2c_read_reg(I2C1, 0x36, 0x0C, raw, 2)) {  // AS5600 RAW ANGLE
-        uint32_t angle = ((raw[0] & 15U) << 8) | raw[1];  // 12 bits: 0..4095
-        double degree = angle * 360.0 / 4096.0;
-        snprintf(message, sizeof(message), "sensor: %.2f\r\n", degree);
-      } else {
-        // Both lines should idle high (1), pulled up by resistors
-        snprintf(message, sizeof(message), "i2c error scl=%d sda=%d\r\n",
-                 gpio_read(i2c_scl), gpio_read(i2c_sda));
-      }
+      char message[64];
+
+      double degree_yaw = AS5600_read(&sensor_yaw);
+      double degree_pitch = AS5600_read(&sensor_pitch);
+      double degree_roll = AS5600_read(&sensor_roll);
+
+      snprintf(message, sizeof(message), "yaw: %.2f, pitch: %.2f, roll: %.2f\r\n", degree_yaw, degree_pitch, degree_roll);
       lpuart_write_buf(LPUART, message, strlen(message));
     }
   }

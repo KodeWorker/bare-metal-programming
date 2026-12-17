@@ -7,7 +7,7 @@
 #define PINNO(pin) (pin & 255)
 #define PINBANK(pin) (pin >> 8)
 
-// Register allocation in Table 51 ,see RM0440
+// Register allocation, see in Table 51, RM0440
 struct rcc {
   volatile uint32_t CR, ICSCR, CFGR, PLLCFGR, RESERVED0[2], CIER, CIFR, CICR,
       RESERVED1, AHB1RSTR, AHB2RSTR, AHB3RSTR, RESERVED2, APB1RSTR1, APB1RSTR2,
@@ -16,7 +16,7 @@ struct rcc {
       APB1SMENR1, APB1SMENR2, APB2SMENR, RESERVED7, CCIPR, RESERVED8, BDCR, CSR,
       CRRCR, CCIPR2;
 };
-#define RCC ((struct rcc *) 0x40021000) // base address on RCC
+#define RCC ((struct rcc *) 0x40021000) // base address on RCC, see Table 3, RM0440
 
 struct gpio {
   volatile uint32_t MODER, OTYPER, OSPEEDR, PUPDR, IDR, ODR, BSRR, LCKR, AFR[2];
