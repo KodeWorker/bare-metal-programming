@@ -8,8 +8,6 @@
 #include "hal/hal.h"
 #include "sensor.h"
 
-#define DEBOUNCE_MS 20U
-
 static volatile uint32_t s_ticks;  // Milliseconds since systick_init()
 
 // Called by the CPU every 1 ms, see the vector table below

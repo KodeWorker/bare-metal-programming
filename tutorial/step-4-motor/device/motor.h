@@ -2,7 +2,7 @@
 
 #include <math.h>
 
-#include "sensor.h"
+#include "device/sensor.h"
 #include "hal/pwm.h"
 
 #define FIT1034_pole_pairs 7
@@ -13,8 +13,7 @@ struct FIT1034 {
     struct AS5600* sensor;    
     struct tim* TIM;
     uint32_t PWM_FREQ;
-    uint16_t CH1, CH2, CH3;
-    uint16_t EN;
+    uint16_t CH1, CH2, CH3, EN;
     uint8_t AF;
     uint32_t period;  // PWM period in timer ticks, set by FIT1034_init()
 };

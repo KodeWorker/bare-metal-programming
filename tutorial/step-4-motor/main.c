@@ -6,10 +6,9 @@
 #include <stdio.h>
 
 #include "hal/hal.h"
-#include "sensor.h"
-#include "motor.h"
+#include "device/sensor.h"
+#include "device/motor.h"
 
-#define DEBOUNCE_MS 20U
 #define SPIN_AMP 0.2f    // 0..1 of the supply voltage, keep it low at first
 #define SPIN_STEP 0.02f  // Radians per ms: 20 rad/s electrical, 7 pole pairs
 
