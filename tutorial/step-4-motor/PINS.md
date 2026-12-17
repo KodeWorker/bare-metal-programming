@@ -21,6 +21,7 @@ Board: NUCLEO-G491RE. Per motor: one SimpleFOC Mini driver and one AS5600 encode
 | Driver motor supply | Separate supply, within the driver and motor ratings |
 | Driver GND | Nucleo GND and motor supply GND (all shared) |
 | Driver 3.3V pin, if present | Leave unconnected, it is an output |
+| 100 µF electrolytic capacitor, one per driver | Across the driver's motor supply (V+ to GND), as close to the driver as possible. Observe polarity (stripe is negative). Voltage rating at least 2x the supply. |
 
 ## Already in use
 
@@ -37,6 +38,12 @@ Board: NUCLEO-G491RE. Per motor: one SimpleFOC Mini driver and one AS5600 encode
 - PB8 is also BOOT0. If the program does not start after a power cycle, move
   encoder 1 SCL to PA15 (CN7 pin 17, also I2C1 AF4).
 - A 10k resistor from each EN to GND keeps the motors off during reset.
+  Wire it as a branch off the EN line (STM32 pin, driver EN and resistor
+  meet at one node, the resistor's other end goes to GND). Without it, EN
+  floats until firmware configures the pin and the motor may twitch.
+- A 100 µF capacitor across each driver's motor supply absorbs PWM current
+  spikes and back-EMF from the motor, and keeps supply dips from reaching
+  the MCU through the shared ground.
 
 ## Sources
 
