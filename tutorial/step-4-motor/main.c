@@ -4,11 +4,13 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <math.h>
 
 #include "hal/hal.h"
 #include "device/sensor.h"
 #include "device/motor.h"
 
+#define PWM_FREQ 20000
 #define SPIN_AMP 0.2f    // 0..1 of the supply voltage, keep it low at first
 #define SPIN_STEP 0.02f  // Radians per ms: 20 rad/s electrical, 7 pole pairs
 
@@ -46,9 +48,9 @@ int main(void) {
   struct AS5600 sensor_pitch = {I2C2, PIN('A', 9), PIN('A', 8), 4};
   struct AS5600 sensor_roll = {I2C3, PIN('C', 8), PIN('C', 9), 8};
   
-  struct FIT1034 motor_yaw = {&sensor_yaw, TIM2, 20000,PIN('A', 0), PIN('A', 1), PIN('B', 10), PIN('A', 10), 1, 0};
-  struct FIT1034 motor_pitch = {&sensor_pitch, TIM3, 20000, PIN('A', 6), PIN('A', 7), PIN('B', 0), PIN('B', 5), 2, 0};
-  struct FIT1034 motor_roll = {&sensor_roll, TIM1, 20000, PIN('C', 0), PIN('C', 1), PIN('C', 2), PIN('C', 7), 2, 0};
+  struct FIT1034 motor_yaw = {&sensor_yaw, TIM2, PWM_FREQ, PIN('A', 0), PIN('A', 1), PIN('B', 10), PIN('A', 10), 1, 0};
+  struct FIT1034 motor_pitch = {&sensor_pitch, TIM3, PWM_FREQ, PIN('A', 6), PIN('A', 7), PIN('B', 0), PIN('B', 5), 2, 0};
+  struct FIT1034 motor_roll = {&sensor_roll, TIM1, PWM_FREQ, PIN('C', 0), PIN('C', 1), PIN('C', 2), PIN('C', 7), 2, 0};
 
   FIT1034_init(&motor_yaw);
   FIT1034_init(&motor_pitch);
@@ -75,7 +77,7 @@ int main(void) {
 
     // Open-loop spin: turn the voltage vector a little every ms
     theta_e += SPIN_STEP;
-    if (theta_e >= 6.2831853f) theta_e -= 6.2831853f;
+    if (theta_e >= 2 * M_PI) theta_e -= 2 * M_PI;
     FIT1034_set_voltage(&motor_yaw, theta_e, SPIN_AMP);
     FIT1034_set_voltage(&motor_pitch, theta_e, SPIN_AMP);
     FIT1034_set_voltage(&motor_roll, theta_e, SPIN_AMP);

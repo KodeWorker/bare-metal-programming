@@ -29,7 +29,7 @@ void FIT1034_init(struct FIT1034* motor) {
 // Drive the three phases with a voltage vector pointing at electrical angle
 // theta_e (radians). amp is 0..1 of the supply voltage, clamped to that range
 static inline void FIT1034_set_voltage(struct FIT1034* motor, float theta_e, float amp) {
-    const float k = 2.0943951f;  // 2*pi/3, the 120 degrees between phases
+    const float k = 2 * M_PI / 3;  // 2*pi/3, the 120 degrees between phases
     if (amp < 0.0f) amp = 0.0f;
     if (amp > 1.0f) amp = 1.0f;
     float period = (float) motor->period;
