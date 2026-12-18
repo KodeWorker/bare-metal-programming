@@ -61,11 +61,6 @@ int main(void) {
   FIT1034_init(&motor_pitch);
   FIT1034_init(&motor_roll);
 
-  // Zero voltage first: 50% duty on all phases means no torque
-  FIT1034_set_voltage(&motor_yaw, 0.0f, 0.0f);
-  FIT1034_set_voltage(&motor_pitch, 0.0f, 0.0f);
-  FIT1034_set_voltage(&motor_roll, 0.0f, 0.0f);
-
   uint32_t delay_ms = 500;
   uint32_t elapsed_ms = 0;
 
@@ -120,5 +115,6 @@ extern void _estack(void);  // Defined in link.ld
 // 16 standard and 102 STM32-specific handlers
 __attribute__((section(".vectors"))) void (*const tab[16 + 102])(void) = { // defines the interrupt vector table and dumps it into .vectors via the linker script
     _estack, _reset,
-    [15] = systick_handler,                // See PM0214 2.3.4 & RM0440 14.3: 0x3C /4 = 15
-    [16 + LPUART_IRQ] = lpuart_handler};  // See RM0440 14.3: 0x1AC / 4 = 107
+    [15] = systick_handler,               // See PM0214 2.3.4 & RM0440 14.3: 0x3C /4 = 15
+    [16 + LPUART_IRQ] = lpuart_handler    // See RM0440 14.3: 0x1AC / 4 = 107
+  };  

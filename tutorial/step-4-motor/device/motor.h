@@ -18,14 +18,6 @@ struct FIT1034 {
     uint32_t period;  // PWM period in timer ticks, set by FIT1034_init()
 };
 
-void FIT1034_init(struct FIT1034* motor) {
-    uint32_t period = pwm_init(motor->TIM, motor->PWM_FREQ, motor->CH1, motor->CH2, motor->CH3, motor->AF);
-    motor->period = period;
-    gpio_set_mode(motor->EN, GPIO_MODE_OUTPUT);
-    gpio_write(motor->EN, true);
-    AS5600_init(motor->sensor);
-}
-
 // Drive the three phases with a voltage vector pointing at electrical angle
 // theta_e (radians). amp is 0..1 of the supply voltage, clamped to that range
 static inline void FIT1034_set_voltage(struct FIT1034* motor, float theta_e, float amp) {
@@ -38,4 +30,13 @@ static inline void FIT1034_set_voltage(struct FIT1034* motor, float theta_e, flo
     float c = 0.5f + 0.5f * amp * sinf(theta_e + k);
     pwm_set(motor->TIM, (uint32_t) (a * period), (uint32_t) (b * period),
             (uint32_t) (c * period));
+}
+
+void FIT1034_init(struct FIT1034* motor) {
+    uint32_t period = pwm_init(motor->TIM, motor->PWM_FREQ, motor->CH1, motor->CH2, motor->CH3, motor->AF);
+    motor->period = period;
+    FIT1034_set_voltage(motor, 0.0f, 0.0f);  // 50% duty on all phases means no torque, before the outputs are enabled
+    gpio_set_mode(motor->EN, GPIO_MODE_OUTPUT);
+    gpio_write(motor->EN, true);
+    AS5600_init(motor->sensor);
 }
