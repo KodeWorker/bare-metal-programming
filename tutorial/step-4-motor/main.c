@@ -9,29 +9,29 @@
 #include "hal/hal.h"
 #include "device/sensor.h"
 #include "device/motor.h"
+#include "device/control.h"
 
 #define PWM_FREQ 20000
-#define SPIN_AMP 0.2f    // 0..1 of the supply voltage, keep it low at first
-#define SPIN_STEP 0.02f  // Radians per ms: 20 rad/s electrical, 7 pole pairs
 
 static volatile uint32_t s_ticks; // Milliseconds since systick_init()
-static volatile float theta_e;    // Electrical angle of the voltage vector, radians
 static struct AS5600 sensor_yaw = {I2C1, PIN('B', 8), PIN('B', 9), 4};
 static struct AS5600 sensor_pitch = {I2C2, PIN('A', 9), PIN('A', 8), 4};
 static struct AS5600 sensor_roll = {I2C3, PIN('C', 8), PIN('C', 9), 8};
 static struct FIT1034 motor_yaw = {&sensor_yaw, TIM2, PWM_FREQ, PIN('A', 0), PIN('A', 1), PIN('B', 10), PIN('A', 10), 1, 0};
 static struct FIT1034 motor_pitch = {&sensor_pitch, TIM3, PWM_FREQ, PIN('A', 6), PIN('A', 7), PIN('B', 0), PIN('B', 5), 2, 0};
 static struct FIT1034 motor_roll = {&sensor_roll, TIM1, PWM_FREQ, PIN('C', 0), PIN('C', 1), PIN('C', 2), PIN('C', 7), 2, 0};
+static struct Control s_control = {.yaw = &motor_yaw, .pitch = &motor_pitch, .roll = &motor_roll};
 
 // Called by the CPU every 1 ms, see the vector table below
 static void systick_handler(void) {
   s_ticks++;
-  // Open-loop spin: turn the voltage vector a little every ms
-  theta_e += SPIN_STEP;
-  if (theta_e >= 2 * (float)M_PI) theta_e -= 2 * (float)M_PI;
-  FIT1034_set_voltage(&motor_yaw, theta_e, SPIN_AMP);
-  FIT1034_set_voltage(&motor_pitch, theta_e, SPIN_AMP);
-  FIT1034_set_voltage(&motor_roll, theta_e, SPIN_AMP);
+  if (s_control.spin) open_loop_spin(&s_control);
+}
+
+// Sleep for ms milliseconds. Needs systick_init() to have run.
+static void wait_ms(uint32_t ms) {
+  uint32_t start = s_ticks;
+  while ((uint32_t) (s_ticks - start) < ms) asm("wfi");
 }
 
 // Ring buffer: the LPUART interrupt adds bytes at head, main takes from tail
@@ -70,7 +70,16 @@ int main(void) {
   uint32_t elapsed_ms = 0;
 
   systick_init(CPU_FREQ / 1000U);  // Interrupt every 1 ms
-  uint32_t last_tick = 0;          // Last millisecond we have handled
+
+  // Align the rotors to learn theta_offset, then start the spin from where they are
+  if (control_calibrate(&s_control, wait_ms) && control_seed(&s_control, wait_ms)) {
+    s_control.spin = true;
+  } else {
+    const char *msg = "sensor read failed, spin disabled\r\n";
+    lpuart_write_buf(LPUART, msg, strlen(msg));
+  }
+
+  uint32_t last_tick = s_ticks;    // Last millisecond we have handled
   
   for (;;) {    
     if (s_ticks == last_tick) {  // The rest runs once per ms
