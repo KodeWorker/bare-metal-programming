@@ -12,6 +12,7 @@ the revisions listed here.
 | [DS13122](DS_stm32g491re.pdf), STM32G491xC/xE datasheet (Rev 4) | This exact chip | Memory sizes, pinout, alternate functions, electrical limits |
 | [UM2505](um2505-stm32g4-nucleo64-boards-mb1367-stmicroelectronics.pdf), Nucleo-64 board manual (Rev 7) | The board | Which pin the LED and button use, connectors, solder bridges |
 | [PM0214](pm0214-stm32-cortexm4-mcus-and-mpus-programming-manual-stmicroelectronics.pdf), Cortex-M4 programming manual (Rev 10) | The CPU core | SysTick, interrupt controller (NVIC), exceptions, instructions |
+| [AS5600 datasheet](https://www.infineon.com/assets/row/public/documents/30/49/infineon-as5600-datasheet-en.pdf) (Infineon, online) | The AS5600 magnetic angle sensor | I2C address (0x36), register map (RAW ANGLE at 0x0C), angle format |
 
 ## Where to look
 
