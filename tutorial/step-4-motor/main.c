@@ -34,6 +34,10 @@ static void wait_ms(uint32_t ms) {
   while ((uint32_t) (s_ticks - start) < ms) asm("wfi");
 }
 
+static void log_msg(const char *s) {
+  lpuart_write_buf(LPUART, s, strlen(s));
+}
+
 // Ring buffer: the LPUART interrupt adds bytes at head, main takes from tail
 #define RX_SIZE 64U  // Must be a power of 2
 static volatile char s_rx_buf[RX_SIZE];
@@ -66,9 +70,9 @@ int main(void) {
 
   systick_init(CPU_FREQ / 1000U);  // Interrupt every 1 ms
 
-  // Align the rotors to learn theta_offset, then start the spin from where they are.
+  // Align the rotors (field ramps up) to learn theta_offset, then ramp the spin up from there.
   // An axis with no readable sensor is not driven and does not spin.
-  if (control_init(&s_control, wait_ms) < 3) {
+  if (control_init(&s_control, wait_ms, log_msg) < 3) {
     char msg[80];
     snprintf(msg, sizeof(msg), "spin: yaw %d, pitch %d, roll %d (0 = sensor read failed)\r\n",
              s_control.yaw.spin, s_control.pitch.spin, s_control.roll.spin);
