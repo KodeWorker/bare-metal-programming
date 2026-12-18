@@ -25,6 +25,7 @@ static inline void FIT1034_set_voltage(struct FIT1034* motor, float theta_e, flo
     if (amp < 0.0f) amp = 0.0f;
     if (amp > 1.0f) amp = 1.0f;
     float period = (float) motor->period;
+    // duty cycles for 3 phases, centered at 50%
     float a = 0.5f + 0.5f * amp * sinf(theta_e);
     float b = 0.5f + 0.5f * amp * sinf(theta_e - k);
     float c = 0.5f + 0.5f * amp * sinf(theta_e + k);
