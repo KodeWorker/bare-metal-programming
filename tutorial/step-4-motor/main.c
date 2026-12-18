@@ -20,12 +20,12 @@ static struct AS5600 sensor_roll = {I2C3, PIN('C', 8), PIN('C', 9), 8};
 static struct FIT1034 motor_yaw = {&sensor_yaw, TIM2, PWM_FREQ, PIN('A', 0), PIN('A', 1), PIN('B', 10), PIN('A', 10), 1, 0};
 static struct FIT1034 motor_pitch = {&sensor_pitch, TIM3, PWM_FREQ, PIN('A', 6), PIN('A', 7), PIN('B', 0), PIN('B', 5), 2, 0};
 static struct FIT1034 motor_roll = {&sensor_roll, TIM1, PWM_FREQ, PIN('C', 0), PIN('C', 1), PIN('C', 2), PIN('C', 7), 2, 0};
-static struct Control s_control = {.yaw = &motor_yaw, .pitch = &motor_pitch, .roll = &motor_roll};
+static struct Control s_control = {.yaw.motor = &motor_yaw, .pitch.motor = &motor_pitch, .roll.motor = &motor_roll};
 
 // Called by the CPU every 1 ms, see the vector table below
 static void systick_handler(void) {
   s_ticks++;
-  if (s_control.spin) open_loop_spin(&s_control);
+  open_loop_spin(&s_control);  // Spins only the axes with spin set
 }
 
 // Sleep for ms milliseconds. Needs systick_init() to have run.
@@ -66,11 +66,12 @@ int main(void) {
 
   systick_init(CPU_FREQ / 1000U);  // Interrupt every 1 ms
 
-  // Align the rotors to learn theta_offset, then start the spin from where they are
-  if (control_calibrate(&s_control, wait_ms) && control_seed(&s_control, wait_ms)) {
-    s_control.spin = true;
-  } else {
-    const char *msg = "sensor read failed, spin disabled\r\n";
+  // Align the rotors to learn theta_offset, then start the spin from where they are.
+  // An axis with no readable sensor is not driven and does not spin.
+  if (control_init(&s_control, wait_ms) < 3) {
+    char msg[80];
+    snprintf(msg, sizeof(msg), "spin: yaw %d, pitch %d, roll %d (0 = sensor read failed)\r\n",
+             s_control.yaw.spin, s_control.pitch.spin, s_control.roll.spin);
     lpuart_write_buf(LPUART, msg, strlen(msg));
   }
 

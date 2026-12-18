@@ -7,13 +7,16 @@
 #define SPIN_AMP 0.2f    // 0..1 of the supply voltage, keep it low at first
 #define SPIN_STEP 0.02f  // Radians per ms: 20 rad/s electrical, 7 pole pairs
 
+// One gimbal axis: its motor and the state of its field
+struct Axis {
+  struct FIT1034 *motor;
+  float theta_e;       // Electrical angle of the voltage vector, radians
+  float theta_offset;  // Electrical angle at sensor zero, radians, set by control_init()
+  volatile bool spin;  // true: SysTick runs open_loop_spin() for this axis
+};
+
 struct Control {
-  struct FIT1034 *yaw, *pitch, *roll;
-  // Electrical angle of the voltage vector per axis, radians
-  struct { float yaw, pitch, roll; } theta_e;
-  // Electrical angle at sensor zero per axis, radians, set by control_calibrate()
-  struct { float yaw, pitch, roll; } theta_offset;
-  volatile bool spin;  // true: SysTick runs open_loop_spin()
+  struct Axis yaw, pitch, roll;
 };
 
 #define CAL_AMP 0.3f       // Field strength while aligning the rotor, 0..1
@@ -40,39 +43,39 @@ static inline float theta_e_from_m(float theta_m, float offset) {
   return angle_wrap(SENSOR_DIR * (float) FIT1034_pole_pairs * theta_m + offset);
 }
 
-// Align every rotor with a fixed field at theta_e = 0, read the sensors, and
-// store theta_offset = -dir * pole_pairs * theta_m0. Returns false if any read failed.
-// Call it with spin off. delay_ms() must not rely on this code.
-static inline bool control_calibrate(struct Control *c, void (*delay_ms)(uint32_t)) {
-  FIT1034_set_voltage(c->yaw, 0.0f, CAL_AMP);
-  FIT1034_set_voltage(c->pitch, 0.0f, CAL_AMP);
-  FIT1034_set_voltage(c->roll, 0.0f, CAL_AMP);
+// Start the spin, per axis, from where each rotor is now. Call it with spin off.
+// 1. Align every connected rotor with a fixed field at theta_e = 0 and read its sensor:
+//    theta_offset = -dir * pole_pairs * theta_m0.
+// 2. Release the field, wait, read again and seed theta_e = f(theta_m, theta_offset).
+// An axis whose sensor cannot be read is never driven (or is just released if it fails later)
+// and does not spin. Returns the number of axes spinning.
+// delay_ms() must not rely on this code.
+static inline int control_init(struct Control *c, void (*delay_ms)(uint32_t)) {
+  struct Axis *ax[3] = {&c->yaw, &c->pitch, &c->roll};
+  bool ok[3];
+  for (int i = 0; i < 3; i++) {  // Probe first: do not energize an axis without a sensor
+    ok[i] = sensor_theta_m(ax[i]->motor->sensor) >= 0.0f;
+    if (ok[i]) FIT1034_set_voltage(ax[i]->motor, 0.0f, CAL_AMP);
+  }
   delay_ms(CAL_HOLD_MS);
-  float y = sensor_theta_m(c->yaw->sensor);
-  float p = sensor_theta_m(c->pitch->sensor);
-  float r = sensor_theta_m(c->roll->sensor);
-  FIT1034_set_voltage(c->yaw, 0.0f, 0.0f);
-  FIT1034_set_voltage(c->pitch, 0.0f, 0.0f);
-  FIT1034_set_voltage(c->roll, 0.0f, 0.0f);
-  if (y < 0.0f || p < 0.0f || r < 0.0f) return false;
-  c->theta_offset.yaw = angle_wrap(-theta_e_from_m(y, 0.0f));
-  c->theta_offset.pitch = angle_wrap(-theta_e_from_m(p, 0.0f));
-  c->theta_offset.roll = angle_wrap(-theta_e_from_m(r, 0.0f));
-  return true;
-}
-
-// Start the spin from where each rotor is now: theta_e = f(theta_m, theta_offset).
-// Returns false if any read failed (theta_e is then left unchanged).
-static inline bool control_seed(struct Control *c, void (*delay_ms)(uint32_t)) {
-  delay_ms(SEED_SETTLE_MS);  // Rotor may have moved when the field was released
-  float y = sensor_theta_m(c->yaw->sensor);
-  float p = sensor_theta_m(c->pitch->sensor);
-  float r = sensor_theta_m(c->roll->sensor);
-  if (y < 0.0f || p < 0.0f || r < 0.0f) return false;
-  c->theta_e.yaw = theta_e_from_m(y, c->theta_offset.yaw);
-  c->theta_e.pitch = theta_e_from_m(p, c->theta_offset.pitch);
-  c->theta_e.roll = theta_e_from_m(r, c->theta_offset.roll);
-  return true;
+  for (int i = 0; i < 3; i++) {
+    if (!ok[i]) continue;
+    float theta_m = sensor_theta_m(ax[i]->motor->sensor);
+    FIT1034_set_voltage(ax[i]->motor, 0.0f, 0.0f);
+    ok[i] = theta_m >= 0.0f;
+    if (ok[i]) ax[i]->theta_offset = angle_wrap(-theta_e_from_m(theta_m, 0.0f));
+  }
+  delay_ms(SEED_SETTLE_MS);  // Rotors may have moved when the field was released
+  int n = 0;
+  for (int i = 0; i < 3; i++) {
+    if (!ok[i]) continue;
+    float theta_m = sensor_theta_m(ax[i]->motor->sensor);
+    if (theta_m < 0.0f) continue;
+    ax[i]->theta_e = theta_e_from_m(theta_m, ax[i]->theta_offset);  // Before the flag: the ISR reads it
+    ax[i]->spin = true;
+    n++;
+  }
+  return n;
 }
 
 // Advance an angle by step and wrap it to 0..2*pi
@@ -86,10 +89,10 @@ static inline float angle_advance(float theta, float step) {
 // Open-loop spin: turn the voltage vector of each axis a little every ms.
 // The motor will switch to theta_e at the first step.
 static inline void open_loop_spin(struct Control *c) {
-  c->theta_e.yaw = angle_advance(c->theta_e.yaw, SPIN_STEP);
-  c->theta_e.pitch = angle_advance(c->theta_e.pitch, SPIN_STEP);
-  c->theta_e.roll = angle_advance(c->theta_e.roll, SPIN_STEP);
-  FIT1034_set_voltage(c->yaw, c->theta_e.yaw, SPIN_AMP);
-  FIT1034_set_voltage(c->pitch, c->theta_e.pitch, SPIN_AMP);
-  FIT1034_set_voltage(c->roll, c->theta_e.roll, SPIN_AMP);
+  struct Axis *ax[3] = {&c->yaw, &c->pitch, &c->roll};
+  for (int i = 0; i < 3; i++) {
+    if (!ax[i]->spin) continue;
+    ax[i]->theta_e = angle_advance(ax[i]->theta_e, SPIN_STEP);
+    FIT1034_set_voltage(ax[i]->motor, ax[i]->theta_e, SPIN_AMP);
+  }
 }
