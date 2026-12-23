@@ -24,7 +24,7 @@ static inline void i2c_init(struct i2c *i2c, uint16_t scl, uint16_t sda, uint8_t
   i2c_init_pin(scl, af);
   i2c_init_pin(sda, af);
   i2c->CR1 = 0;               // Disable while configuring
-  i2c->TIMINGR = 0x30420F13;  // 100 kHz from a 16 MHz clock
+  i2c->TIMINGR = 0x10320309;  // 400 kHz from a 16 MHz clock, see RM0440 timing examples
   i2c->CR1 = BIT(0);          // PE: enable
 }
 
@@ -56,6 +56,33 @@ static inline bool i2c_read_reg(struct i2c *i2c, uint8_t addr, uint8_t reg,
     if (!i2c_wait(i2c, BIT(2))) goto done;  // RXNE: a byte arrived
     buf[i] = (uint8_t) i2c->RXDR;
   }
+  ok = i2c_wait(i2c, BIT(5));  // STOPF: transfer finished
+
+done:
+  if (ok) {
+    i2c->ICR = BIT(5);  // Clear STOPF
+  } else {
+    i2c->CR1 &= ~BIT(0);  // Reset the I2C state machine and its flags
+    (void) i2c->CR1;      // PE must stay low for at least 3 bus clocks
+    (void) i2c->CR1;
+    (void) i2c->CR1;
+    i2c->CR1 |= BIT(0);
+  }
+  return ok;
+}
+
+// Write one byte to register reg of the device at 7-bit address addr
+static inline bool i2c_write_reg(struct i2c *i2c, uint8_t addr, uint8_t reg,
+                                 uint8_t value) {
+  uint32_t dev = (uint32_t) addr << 1;
+  bool ok = false;
+
+  // Write the register number and the value, then STOP automatically (AUTOEND)
+  i2c->CR2 = dev | (2UL << 16) | BIT(25) | BIT(13);  // NBYTES = 2, START
+  if (!i2c_wait(i2c, BIT(1))) goto done;              // TXIS: ready for a byte
+  i2c->TXDR = reg;
+  if (!i2c_wait(i2c, BIT(1))) goto done;
+  i2c->TXDR = value;
   ok = i2c_wait(i2c, BIT(5));  // STOPF: transfer finished
 
 done:

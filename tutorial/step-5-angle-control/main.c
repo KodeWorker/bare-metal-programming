@@ -19,18 +19,19 @@
 static volatile uint32_t s_ticks; // Milliseconds since systick_init()
 static struct AS5600 sensor_yaw = {I2C1, PIN('B', 8), PIN('B', 9), 4};
 static struct FIT1034 motor_yaw = {&sensor_yaw, TIM2, PWM_FREQ, PIN('A', 0), PIN('A', 1), PIN('B', 10), PIN('A', 10), 1, 0};
-static struct Control s_control = {.yaw.motor = &motor_yaw};
+static struct MPU6500 imu = {.I2C = I2C1, .SCL = PIN('B', 8), .SDA = PIN('B', 9), .AF = 4, .addr = 0x68};  // Shares the yaw sensor's bus
+static __attribute__((unused)) struct Control s_control = {.yaw.motor = &motor_yaw};
 
 // Yaw position loop. Gains are a starting guess, not tuned: PD, Ki = 0 until it behaves.
-static struct PID_controller pid_yaw = {.Kp = 1.0f, .Ki = 0.0f, .Kd = 0.02f,
+static __attribute__((unused)) struct PID_controller pid_yaw = {.Kp = 1.0f, .Ki = 0.0f, .Kd = 0.02f,
                                         .d_tau = 0.01f,  // 10 ms filter on the derivative
                                         .out_min = -CTRL_MAX, .out_max = CTRL_MAX};
-static float target_yaw;     // Setpoint, mechanical radians
+static __attribute__((unused)) float target_yaw;     // Setpoint, mechanical radians
 
 // One pass of the position loop for any axis, target in mechanical radians.
 // Torque command = amplitude and sign of a voltage vector held 90 electrical degrees
 // ahead of (or behind) the rotor.
-static void angle_control_step(struct Axis *axis, struct PID_controller *controller, float target_rad) {
+static __attribute__((unused)) void angle_control_step(struct Axis *axis, struct PID_controller *controller, float target_rad) {
   if (!axis->ready) return;
   float theta_m = sensor_theta_m(axis->motor->sensor);
   if (theta_m < 0.0f) {  // I2C read failed: release the motor rather than drive blind
@@ -73,6 +74,16 @@ int main(void) {
     log_msg("yaw: sensor read failed, not driven\r\n");
   }
 
+  // Before the motors are aligned, so nothing moves or vibrates the IMU
+  wait_ms(100);  // IMU start-up time
+  bool imu_ok = MPU6500_init(&imu);
+  if (!imu_ok) {
+    log_msg("imu: init failed\r\n");
+  } else {
+    log_msg("imu: calibrating gyro, keep still\r\n");
+    if (!MPU6500_calibrate(&imu, wait_ms)) log_msg("imu: calibration failed, gyro bias not removed\r\n");
+  }
+
   uint32_t last_tick = s_ticks;    // Last millisecond we have handled
 
   for (;;) {    
@@ -82,7 +93,7 @@ int main(void) {
     }
     last_tick++;
 
-    angle_control_step(&s_control.yaw, &pid_yaw, target_yaw);
+    if (s_control.yaw.ready) angle_control_step(&s_control.yaw, &pid_yaw, target_yaw);
 
     if (++elapsed_ms >= delay_ms) {
       elapsed_ms = 0;
@@ -92,6 +103,17 @@ int main(void) {
 
       snprintf(message, sizeof(message), "yaw: %.2f\r\n", degree_yaw);
       lpuart_write_buf(LPUART, message, strlen(message));
+
+      struct MPU6500_data d;
+      if (imu_ok && MPU6500_read(&imu, &d)) {
+        char line[128];
+        snprintf(line, sizeof(line), "imu: acc %.2f %.2f %.2f g, gyro %.1f %.1f %.1f dps, %.1f C\r\n",
+                 (double) d.ax, (double) d.ay, (double) d.az,
+                 (double) d.gx, (double) d.gy, (double) d.gz, (double) d.temp);
+        log_msg(line);
+      } else if (imu_ok) {
+        log_msg("imu: read failed\r\n");
+      }
     }
   }
   return 0;
