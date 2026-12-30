@@ -3,10 +3,19 @@
 A Study project for motor control on STM32G491RE with SimpleFOC mini v1.0 and FIT1034 motor.
 
 ## Tools setup
+### Ubuntu
 ```shell
 sudo apt -y update
 sudo apt -y install gcc-arm-none-eabi make stlink-tools git
 ```
+### Windows
+- Download and install [gcc-arm-none-eabi-10.3-2021.10-win32.exe](https://developer.arm.com/-/media/Files/downloads/gnu-rm/10.3-2021.10/gcc-arm-none-eabi-10.3-2021.10-win32.exe?rev=29bb46cfa0434fbda93abb33c1d480e6&hash=3C58D05EA5D32EF127B9E4D13B3244D26188713C). Enable "Add path to environment variable" during the installation
+- Create `c:\tools` folder
+- Download [stlink-1.7.0-x86_64-w64-mingw32.zip](https://github.com/stlink-org/stlink/releases/download/v1.7.0/stlink-1.7.0-x86_64-w64-mingw32.zip) and unpack `bin/st-flash.exe` into `c:\tools`
+- Download [make-4.4-without-guile-w32-bin.zip](https://sourceforge.net/projects/ezwinports/files/make-4.4-without-guile-w32-bin.zip/download) and unpack `bin/make.exe` into `c:\tools`
+- Add `c:\tools` to the `Path` environment variable
+- Enable "Developer Mode" in Windows 10/11, for symbolic link support.
+- Install Git from https://git-scm.com/download/win. Check "Enable symlink" during installation
 
 ## STM32 wiring
 Board: NUCLEO-G491RE. Per motor: one SimpleFOC Mini driver and one AS5600 encoder.
@@ -66,3 +75,6 @@ Board: NUCLEO-G491RE. Per motor: one SimpleFOC Mini driver and one AS5600 encode
 | FSYNC | GND, if it's broken out |
 | INT | Unconnected for now |
 | ECL / EDA | Unconnected |
+
+## Reference
+- https://github.com/cpq/bare-metal-programming-guide
