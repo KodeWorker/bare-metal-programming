@@ -13,6 +13,10 @@ the revisions listed here.
 | [UM2505](um2505-stm32g4-nucleo64-boards-mb1367-stmicroelectronics.pdf), Nucleo-64 board manual (Rev 7) | The board | Which pin the LED and button use, connectors, solder bridges |
 | [PM0214](pm0214-stm32-cortexm4-mcus-and-mpus-programming-manual-stmicroelectronics.pdf), Cortex-M4 programming manual (Rev 10) | The CPU core | SysTick, interrupt controller (NVIC), exceptions, instructions |
 | [AS5600 datasheet](https://www.infineon.com/assets/row/public/documents/30/49/infineon-as5600-datasheet-en.pdf) (Infineon, online) | The AS5600 magnetic angle sensor | I2C address (0x36), register map (RAW ANGLE at 0x0C), angle format |
+| [MPU-6500 product specification](https://product.tdk.com/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/mpu-6500-datasheet2.pdf) (the datasheet, TDK InvenSense, online) | The MPU-6500 accelerometer and gyroscope | Pinout, electrical limits, I2C address, sensor specifications |
+| MPU-6500 Register Map and Descriptions (RM-MPU-6500A-00, Rev 2.1) | MPU-6500 registers | Register addresses and bits, full-scale ranges, data format |
+
+**MPU-6500 copies:** [berknylm/MPU6500](https://github.com/berknylm/MPU6500/tree/main/docs), a GitHub repository (not an official TDK site), has both the datasheet (Rev 1.3) and the register map. The official TDK datasheet link above provides Rev 1.1.
 
 ## Where to look
 
@@ -34,6 +38,11 @@ the revisions listed here.
 | How the CPU handles exceptions | PM0214, 2.3 | 37 |
 | NVIC (enabling interrupts) | PM0214, 4.3 | 208 |
 | SysTick (`struct systick`) | PM0214, 4.5 | 246 |
+| MPU-6500 register list | MPU-6500 Register Map, 3 | 6 |
+| MPU-6500 gyroscope and accelerometer ranges | MPU-6500 Register Map, 4.6 and 4.7 | 14 |
+| MPU-6500 sensor readings (from `ACCEL_XOUT_H`, 0x3B) | MPU-6500 Register Map, 4.22 to 4.24 | 31 |
+| MPU-6500 wake-up and clock source (`PWR_MGMT_1`) | MPU-6500 Register Map, 4.34 | 41 |
+| MPU-6500 identity check (`WHO_AM_I`) | MPU-6500 Register Map, 4.38 | 44 |
 
 ## Optional
 
